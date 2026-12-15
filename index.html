@@ -74,6 +74,11 @@ function parseThaiDate(text) {
   const d = new Date(Date.UTC(be - 543, month - 1, day));
   return d.getUTCFullYear() === be - 543 && d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? d : null;
 }
+  const diffDays = (from, to) => Math.round((to - from) / 86400000);
+function toInputDate(d) 
+{
+  return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + (d.getUTCFullYear() + 543);
+}
 function todayUTC() {
   const n = new Date();
   return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()));
@@ -152,35 +157,46 @@ const Result = ({ formula, children }) => (
 );
 
 function DateTool() {
-  const [mode, setMode] = useState("custom");
-  const [date, setDate] = useState("01/01/2570");
+  const [mode, setMode] = useState("deadline");
+  const [date, setDate] = useState(() => toInputDate(addDays(todayUTC(), 30)));
   const [days, setDays] = useState("2");
   const [copied, setCopied] = useState(false);
-  const d = mode === "today" ? todayUTC() : parseThaiDate(date), n = parseDays(days);
+  const today = todayUTC();
+  const d = mode === "today" ? today : parseThaiDate(date), n = parseDays(days);
   const dateErr = d ? null : dateError(date);
-  const result = d && n.error === undefined ? formatThaiDate(addDays(d, n.value)) : null;
+  const left = mode === "deadline" && d ? diffDays(today, d) : null;
+  const result = mode === "today" && n.error === undefined ? formatThaiDate(addDays(today, n.value)) : null;
+  const summary = left === null ? result : left >= 0
+    ? `เหลือเวลาอีก ${left} วัน (ส่งงาน ${formatThaiDate(d)})`
+    : `เลยกำหนดมาแล้ว ${-left} วัน (ส่งงาน ${formatThaiDate(d)})`;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(result); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch (e) {}
+    try { await navigator.clipboard.writeText(summary); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch (e) {}
   };
   return (<>
     <div className="tabs two">
-      <button className={mode === "custom" ? "on" : ""} onClick={() => setMode("custom")}>กำหนดวันเริ่มต้น</button>
+      <button className={mode === "deadline" ? "on" : ""} onClick={() => setMode("deadline")}>กำหนดวันที่ส่งงาน</button>
       <button className={mode === "today" ? "on" : ""} onClick={() => setMode("today")}>วันปัจจุบัน</button>
     </div>
-    {mode === "today"
-      ? <div className="today">วันเริ่มต้น (วันนี้)<b>{formatThaiDate(d)}</b></div>
-      : <Field label="วันที่เริ่มต้น (วว/ดด/ปปปป พ.ศ.)" error={dateErr}>
+    <div className="today">วันนี้ (วันเริ่มนับ)<b>{formatThaiDate(today)}</b></div>
+    {mode === "deadline"
+      ? <Field label="กำหนดวันที่ส่งงาน วันสุดท้าย (วว/ดด/ปปปป พ.ศ.)" error={dateErr}>
           <input inputMode="numeric" maxLength={10} placeholder="วว/ดด/ปปปป เช่น 01/12/2569" value={date} onChange={e => setDate(formatDateInput(e.target.value))} />
+        </Field>
+      : <Field label="จำนวนวัน" error={n.error}>
+          <input inputMode="numeric" value={days} onChange={e => setDays(e.target.value)} />
         </Field>}
-    <Field label="จำนวนวัน" error={n.error}>
-      <input inputMode="numeric" value={days} onChange={e => setDays(e.target.value)} />
-    </Field>
-    {result && <Result formula="วันที่เริ่มต้น + จำนวนวัน (ไม่นับวันเริ่มต้นเป็นวันที่ 1)">
+    {left !== null && <Result formula="วันที่ส่งงาน − วันนี้ (ไม่นับวันนี้เป็นวันที่ 1)">
+      <Row k="วันนี้" v={formatThaiDate(today)} />
+      <Row k="วันที่ส่งงาน (วันสุดท้าย)" v={formatThaiDate(d)} />
+      <Row k={left >= 0 ? "เหลือเวลาอีก" : "เลยกำหนดมาแล้ว"} v={`${Math.abs(left)} วัน`} big />
+      {left >= 0 && <Row k="ถ้านับรวมวันนี้" v={`${left + 1} วัน`} />}
+    </Result>}
+    {result && <Result formula="วันนี้ + จำนวนวัน (ไม่นับวันนี้เป็นวันที่ 1)">
       <div style={{color:"var(--muted)",fontSize:".875rem"}}>วันที่สิ้นสุด</div>
       <div className="big-date">{result}</div>
     </Result>}
     <div className="btns">
-      <button className="btn p" disabled={!result} onClick={copy}>{copied ? "คัดลอกแล้ว ✓" : "คัดลอกผลลัพธ์"}</button>
+      <button className="btn p" disabled={!summary} onClick={copy}>{copied ? "คัดลอกแล้ว ✓" : "คัดลอกผลลัพธ์"}</button>
       <button className="btn" onClick={() => { setDate(""); setDays(""); }}>ล้างข้อมูล</button>
     </div>
   </>);
