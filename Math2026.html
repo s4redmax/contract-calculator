@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>เครื่องมือคำนวณสัญญา</title>
+<meta name="claude:search" content="เว็บแอปภาษาไทยสำหรับคำนวณสัญญา มี 3 แท็บ: เครื่องนับวันที่ (ปี พ.ศ.), ค่าปรับรายวัน 0.1% และเงินประกันสัญญา 5% หน้าตาเรียบง่ายแบบการ์ดสีขาวพร้อมแท็บ ใช้งานบนมือถือได้ คล้ายเครื่องคิดเลขสัญญา">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#1e293b;--muted:#64748b;--line:#cbd5e1;--accent:#4f46e5;--accent-bg:#eef2ff;--accent-text:#4338ca;--btn2:#e2e8f0;--err:#dc2626;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--line:#475569;--accent:#818cf8;--accent-bg:#27305a;--accent-text:#c7d2fe;--btn2:#334155;--err:#f87171}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--line:#475569;--accent:#818cf8;--accent-bg:#27305a;--accent-text:#c7d2fe;--btn2:#334155;--err:#f87171}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Thai",system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:24px 16px}
+h1{text-align:center;font-size:1.5rem;margin:0 0 16px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--btn2);padding:4px;border-radius:12px;margin-bottom:16px}
+.tabs button{border:0;background:none;color:var(--muted);padding:10px 2px;border-radius:8px;font:500 .875rem inherit;font-family:inherit;cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--accent-text);box-shadow:0 1px 3px #0003}
+.card{background:var(--card);border-radius:16px;padding:20px;display:grid;gap:16px}
+label{display:block;font-size:.875rem;font-weight:500;color:var(--muted)}
+textarea{min-height:96px;resize:vertical}
+input,textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;font:1rem inherit;font-family:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px}
+input:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+.err{color:var(--err);font-size:.875rem;margin-top:4px}
+.res{background:var(--accent-bg);border-radius:12px;padding:16px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.row span:first-child{color:var(--muted)}.row span:last-child{text-align:right}
+.row.big{font-size:1.125rem;font-weight:700;color:var(--accent-text)}
+.row.big span:first-child{color:inherit}
+.big-date{font-size:1.5rem;font-weight:700;color:var(--accent-text)}
+.formula{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:.875rem;color:var(--muted)}
+.tabs.two{grid-template-columns:repeat(2,1fr);margin-bottom:0}
+.today{padding:10px 12px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-size:.875rem}
+.today b{display:block;color:var(--text);font-size:1.0625rem;margin-top:2px}
+.btns{display:flex;gap:8px}
+.btn{border:0;border-radius:8px;padding:9px 16px;font:500 .875rem inherit;font-family:inherit;cursor:pointer;background:var(--btn2);color:var(--text)}
+.btn.p{background:var(--accent);color:#fff}.btn:disabled{opacity:.4;cursor:default}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+/* ---------- business logic (เหมือนในโปรเจค src/lib) ---------- */
+const THAI_MONTHS = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const formatThaiDate = (d) => `${d.getUTCDate()} ${THAI_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
+function parseThaiDate(text) {
+  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(text);
+  if (!m) return null;
+  const day = +m[1], month = +m[2], be = +m[3];
+  if (be < 2400) return null;
+  const d = new Date(Date.UTC(be - 543, month - 1, day));
+  return d.getUTCFullYear() === be - 543 && d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? d : null;
+}
+function todayUTC() {
+  const n = new Date();
+  return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()));
+}
+function addDays(start, days) {
+  if (!Number.isInteger(days) || days < 0) throw new RangeError("invalid days");
+  return new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + days));
+}
+function calculateDailyPenalty(amount, days) {
+  const satang = Math.round(amount * 100);
+  return { amount, days,
+    perDay: Math.round(satang * 0.1 / 100) / 100,
+    total: Math.round(satang * 0.1 * days / 100) / 100 };
+}
+const calculateContractGuarantee = (amount) => ({ amount, guarantee: Math.round(Math.round(amount * 100) * 5 / 100) / 100 });
+
+const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const baht = (n) => `${nf.format(n)} บาท`;
+function parseAmount(t) {
+  t = t.replace(/,/g, "").trim();
+  if (t === "") return { error: "กรุณากรอกยอดเงิน" };
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return { error: "รูปแบบยอดเงินไม่ถูกต้อง" };
+  if (Number(t) < 0) return { error: "ยอดเงินต้องไม่ติดลบ" };
+  return { value: Number(t) };
+}
+function parseDays(t) {
+  t = t.trim();
+  if (t === "") return { error: "กรุณากรอกจำนวนวัน" };
+  if (!/^-?\d+$/.test(t)) return { error: "จำนวนวันต้องเป็นจำนวนเต็ม" };
+  if (Number(t) < 0) return { error: "จำนวนวันต้องไม่ติดลบ" };
+  return { value: Number(t) };
+}
+
+const thaiToArabic = (s) => s.replace(/[๐-๙]/g, c => String(c.charCodeAt(0) - 0x0E50));
+const arabicToThai = (s) => s.replace(/[0-9]/g, c => String.fromCharCode(0x0E50 + Number(c)));
+
+const DIGIT_WORDS = ["ศูนย์","หนึ่ง","สอง","สาม","สี่","ห้า","หก","เจ็ด","แปด","เก้า"];
+const PLACE_WORDS = ["","สิบ","ร้อย","พัน","หมื่น","แสน"];
+function readThaiInteger(s) {
+  s = s.replace(/^0+(?=\d)/, "");
+  if (/^0*$/.test(s)) return "ศูนย์";
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const d = +s[i], pos = s.length - 1 - i, u = pos % 6;
+    if (d !== 0) {
+      if (u === 1) out += d === 1 ? "สิบ" : d === 2 ? "ยี่สิบ" : DIGIT_WORDS[d] + "สิบ";
+      else if (u === 0 && d === 1 && /[1-9]/.test(s.slice(0, i))) out += "เอ็ด";
+      else out += DIGIT_WORDS[d] + PLACE_WORDS[u];
+    }
+    if (u === 0 && pos > 0 && /[1-9]/.test(s.slice(0, i + 1))) out += "ล้าน";
+  }
+  return out;
+}
+function bahtText(raw) {
+  const t = thaiToArabic(raw).replace(/[,\s฿]|บาท/g, "");
+  if (t === "") return { error: "กรุณากรอกจำนวนเงิน" };
+  if (t[0] === "-") return { error: "จำนวนเงินต้องไม่ติดลบ" };
+  if (!/^\d+(\.\d+)?$/.test(t)) return { error: "รูปแบบตัวเลขไม่ถูกต้อง" };
+  const [ip, fp = ""] = t.split(".");
+  if (ip.length > 30) return { error: "ตัวเลขใหญ่เกินไป" };
+  const satang = BigInt(ip) * BigInt(100) + BigInt((fp + "00").slice(0, 2)) + BigInt(fp.length > 2 && +fp[2] >= 5 ? 1 : 0);
+  const baht = (satang / BigInt(100)).toString(), st = Number(satang % BigInt(100));
+  let value = "";
+  if (baht !== "0" || st === 0) value += readThaiInteger(baht) + "บาท";
+  value += st > 0 ? readThaiInteger(String(st)) + "สตางค์" : "ถ้วน";
+  return { value };
+}
+
+/* ---------- UI ---------- */
+const Field = ({ label, error, children }) => (
+  <label>{label}{children}{error && <div className="err">{error}</div>}</label>
+);
+const Row = ({ k, v, big }) => <div className={"row" + (big ? " big" : "")}><span>{k}</span><span>{v}</span></div>;
+const Result = ({ formula, children }) => (
+  <div className="res">{children}<p className="formula">สูตร: {formula}</p></div>
+);
+
+function DateTool() {
+  const [mode, setMode] = useState("custom");
+  const [date, setDate] = useState("01/01/2570");
+  const [days, setDays] = useState("2");
+  const [copied, setCopied] = useState(false);
+  const d = mode === "today" ? todayUTC() : parseThaiDate(date), n = parseDays(days);
+  const dateErr = d ? null : date.trim() === "" ? "กรุณากรอกวันที่เริ่มต้น" : "รูปแบบวันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
+  const result = d && n.error === undefined ? formatThaiDate(addDays(d, n.value)) : null;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(result); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch (e) {}
+  };
+  return (<>
+    <div className="tabs two">
+      <button className={mode === "custom" ? "on" : ""} onClick={() => setMode("custom")}>กำหนดวันเริ่มต้น</button>
+      <button className={mode === "today" ? "on" : ""} onClick={() => setMode("today")}>วันปัจจุบัน</button>
+    </div>
+    {mode === "today"
+      ? <div className="today">วันเริ่มต้น (วันนี้)<b>{formatThaiDate(d)}</b></div>
+      : <Field label="วันที่เริ่มต้น (วว/ดด/ปปปป พ.ศ.)" error={dateErr}>
+          <input inputMode="numeric" placeholder="01/01/2570" value={date} onChange={e => setDate(e.target.value)} />
+        </Field>}
+    <Field label="จำนวนวัน" error={n.error}>
+      <input inputMode="numeric" value={days} onChange={e => setDays(e.target.value)} />
+    </Field>
+    {result && <Result formula="วันที่เริ่มต้น + จำนวนวัน (ไม่นับวันเริ่มต้นเป็นวันที่ 1)">
+      <div style={{color:"var(--muted)",fontSize:".875rem"}}>วันที่สิ้นสุด</div>
+      <div className="big-date">{result}</div>
+    </Result>}
+    <div className="btns">
+      <button className="btn p" disabled={!result} onClick={copy}>{copied ? "คัดลอกแล้ว ✓" : "คัดลอกผลลัพธ์"}</button>
+      <button className="btn" onClick={() => { setDate(""); setDays(""); }}>ล้างข้อมูล</button>
+    </div>
+  </>);
+}
+
+function PenaltyTool() {
+  const [amount, setAmount] = useState("220000");
+  const a = parseAmount(amount);
+  const r = a.error === undefined ? calculateDailyPenalty(a.value, 1) : null;
+  return (<>
+    <Field label="ยอดเงิน / มูลค่าสัญญา (บาท)" error={a.error}>
+      <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+    </Field>
+    {r && <Result formula="ค่าปรับต่อวัน = ยอดเงิน × 0.1 ÷ 100">
+      <Row k="ยอดเงินตั้งต้น" v={baht(r.amount)} />
+      <Row k="อัตราค่าปรับ" v="0.1% ต่อวัน" />
+      <Row k="ค่าปรับต่อวัน" v={baht(r.perDay)} big />
+    </Result>}
+    <div className="btns"><button className="btn" onClick={() => setAmount("")}>ล้างข้อมูล</button></div>
+  </>);
+}
+
+function GuaranteeTool() {
+  const [amount, setAmount] = useState("220000");
+  const a = parseAmount(amount);
+  const r = a.error === undefined ? calculateContractGuarantee(a.value) : null;
+  return (<>
+    <Field label="มูลค่าสัญญา (บาท)" error={a.error}>
+      <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+    </Field>
+    {r && <Result formula="เงินประกันสัญญา = มูลค่าสัญญา × 5 ÷ 100">
+      <Row k="มูลค่าสัญญา" v={baht(r.amount)} />
+      <Row k="อัตราเงินประกัน" v="5%" />
+      <Row k="เงินประกันสัญญา" v={baht(r.guarantee)} big />
+    </Result>}
+    <div className="btns"><button className="btn" onClick={() => setAmount("")}>ล้างข้อมูล</button></div>
+  </>);
+}
+
+function NumeralTool({ label, formula, convert, initial }) {
+  const [text, setText] = useState(initial);
+  const [copied, setCopied] = useState(false);
+  const out = convert(text);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(out); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch (e) {}
+  };
+  return (<>
+    <Field label={label}>
+      <textarea value={text} onChange={e => setText(e.target.value)} />
+    </Field>
+    {out && <Result formula={formula}>
+      <div style={{color:"var(--muted)",fontSize:".875rem"}}>ผลลัพธ์</div>
+      <div className="big-date" style={{fontSize:"1.25rem",whiteSpace:"pre-wrap",wordBreak:"break-word"}}>{out}</div>
+    </Result>}
+    <div className="btns">
+      <button className="btn p" disabled={!out} onClick={copy}>{copied ? "คัดลอกแล้ว ✓" : "คัดลอกผลลัพธ์"}</button>
+      <button className="btn" onClick={() => setText("")}>ล้างข้อมูล</button>
+    </div>
+  </>);
+}
+const ThaiToArabicTool = () => (
+  <NumeralTool label="ข้อความที่มีเลขไทย" formula="แปลง ๑๒๓ เป็น 123 ทีละตัว (อักษรอื่นคงเดิม)" convert={thaiToArabic} initial={"๒๒๐,๐๐๐.๐๐ บาท ลงวันที่ ๑ มกราคม ๒๕๗๐"} />
+);
+const ArabicToThaiTool = () => (
+  <NumeralTool label="ข้อความที่มีเลขอารบิก" formula="แปลง 123 เป็น ๑๒๓ ทีละตัว (อักษรอื่นคงเดิม)" convert={arabicToThai} initial={"220,000.00 บาท ลงวันที่ 1 มกราคม 2570"} />
+);
+
+function BahtTextTool() {
+  const [text, setText] = useState("135,525.25");
+  const [copied, setCopied] = useState(false);
+  const r = bahtText(text);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(r.value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch (e) {}
+  };
+  return (<>
+    <Field label="จำนวนเงิน (เลขไทยหรือเลขอาราบิก)" error={r.error}>
+      <input value={text} placeholder="135,525.25" onChange={e => setText(e.target.value)} />
+    </Field>
+    {r.value && <Result formula="อ่านตัวเลขเป็นคำไทย ต่อท้ายบาท/สตางค์ และใส่ ถ้วน เมื่อไม่มีสตางค์ (ทศนิยมเกิน 2 ตำแหน่งปัดเป็นสตางค์)">
+      <div style={{color:"var(--muted)",fontSize:".875rem"}}>จำนวนเงินเป็นตัวอักษร</div>
+      <div className="big-date" style={{fontSize:"1.25rem",wordBreak:"break-word"}}>{r.value}</div>
+    </Result>}
+    <div className="btns">
+      <button className="btn p" disabled={!r.value} onClick={copy}>{copied ? "คัดลอกแล้ว ✓" : "คัดลอกผลลัพธ์"}</button>
+      <button className="btn" onClick={() => setText("")}>ล้างข้อมูล</button>
+    </div>
+  </>);
+}
+
+const TOOLS = [
+  { id: "date", label: "เครื่องนับวันที่", Comp: DateTool },
+  { id: "penalty", label: "ค่าปรับรายวัน", Comp: PenaltyTool },
+  { id: "guarantee", label: "เงินประกันสัญญา", Comp: GuaranteeTool },
+  { id: "th2ar", label: "เลขไทย → อารบิก", Comp: ThaiToArabicTool },
+  { id: "ar2th", label: "อารบิก → เลขไทย", Comp: ArabicToThaiTool },
+  { id: "bahttext", label: "เงินบาทเป็นตัวอักษร", Comp: BahtTextTool },
+];
+
+function App() {
+  const [tab, setTab] = useState("date");
+  const Active = TOOLS.find(t => t.id === tab).Comp;
+  return (
+    <main>
+      <h1>เครื่องมือคำนวณสัญญา</h1>
+      <div className="tabs">
+        {TOOLS.map(t => <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      </div>
+      <section className="card"><Active /></section>
+    </main>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
