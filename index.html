@@ -50,8 +50,24 @@ const { useState } = React;
 /* ---------- business logic (เหมือนในโปรเจค src/lib) ---------- */
 const THAI_MONTHS = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
 const formatThaiDate = (d) => `${d.getUTCDate()} ${THAI_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
+function formatDateInput(raw) {
+  const s = thaiToArabic(raw).replace(/[^\d/]/g, "");
+  if (/(^|\/)\d\//.test(s)) return s.slice(0, 10);
+  const d = s.replace(/\//g, "").slice(0, 8);
+  return d.length > 4 ? d.slice(0, 2) + "/" + d.slice(2, 4) + "/" + d.slice(4)
+    : d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
+}
+function dateError(text) {
+  const t = thaiToArabic(text).replace(/\s/g, "");
+  if (t === "") return "กรุณากรอกวันที่เริ่มต้น";
+  if (!/^(\d{8}|\d{1,2}\/\d{1,2}\/\d{4})$/.test(t)) return "กรุณากรอกวันที่ให้ครบ เช่น 01/12/2569 หรือ 01122569";
+  if (+t.slice(-4) < 2400) return "กรุณากรอกปี พ.ศ. 4 หลัก เช่น 2569";
+  return "ไม่มีวันที่นี้ในปฏิทิน";
+}
 function parseThaiDate(text) {
-  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(text);
+  let t = thaiToArabic(text).replace(/\s/g, "");
+  if (/^\d{8}$/.test(t)) t = t.slice(0, 2) + "/" + t.slice(2, 4) + "/" + t.slice(4);
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
   if (!m) return null;
   const day = +m[1], month = +m[2], be = +m[3];
   if (be < 2400) return null;
@@ -141,7 +157,7 @@ function DateTool() {
   const [days, setDays] = useState("2");
   const [copied, setCopied] = useState(false);
   const d = mode === "today" ? todayUTC() : parseThaiDate(date), n = parseDays(days);
-  const dateErr = d ? null : date.trim() === "" ? "กรุณากรอกวันที่เริ่มต้น" : "รูปแบบวันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
+  const dateErr = d ? null : dateError(date);
   const result = d && n.error === undefined ? formatThaiDate(addDays(d, n.value)) : null;
   const copy = async () => {
     try { await navigator.clipboard.writeText(result); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch (e) {}
@@ -154,7 +170,7 @@ function DateTool() {
     {mode === "today"
       ? <div className="today">วันเริ่มต้น (วันนี้)<b>{formatThaiDate(d)}</b></div>
       : <Field label="วันที่เริ่มต้น (วว/ดด/ปปปป พ.ศ.)" error={dateErr}>
-          <input inputMode="numeric" placeholder="01/01/2570" value={date} onChange={e => setDate(e.target.value)} />
+          <input inputMode="numeric" maxLength={10} placeholder="วว/ดด/ปปปป เช่น 01/12/2569" value={date} onChange={e => setDate(formatDateInput(e.target.value))} />
         </Field>}
     <Field label="จำนวนวัน" error={n.error}>
       <input inputMode="numeric" value={days} onChange={e => setDays(e.target.value)} />
